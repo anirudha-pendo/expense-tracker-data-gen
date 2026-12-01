@@ -5,6 +5,7 @@ import { createUser, getUserByEmail, getUserByUsername } from "@/lib/db/reposito
 import { getWorkspacesByUserId } from "@/lib/db/repositories/workspaces.repo";
 import { clearSession, getSession, saveSession } from "@/lib/session";
 import { identify } from "@/lib/analytics";
+import { takePendingVisitorId } from "@/lib/pending-visitor";
 import type { Session, User, Workspace } from "@/types";
 
 interface AuthState {
@@ -102,7 +103,7 @@ export function useAuth(): AuthState & AuthActions {
       .slice(0, 2);
 
     const newUser: User = {
-      id: crypto.randomUUID(),
+      id: takePendingVisitorId(),
       username,
       email,
       displayName,
