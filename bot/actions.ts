@@ -41,6 +41,7 @@ import {
   TRANSACTION_BACKDATE_MAX_DAYS,
   TRANSACTION_NOTES_RATE,
   TRANSACTION_RECURRING_RATE,
+  TRANSACTION_RECEIPT_RATE,
   FALLBACK_AMOUNT_MIN,
   FALLBACK_AMOUNT_MAX,
   ROW_PICK_LIMIT,
@@ -475,6 +476,40 @@ const TRANSACTION_NOTE_POOL = [
   "Receipt in the folder",
 ];
 
+// Sample receipts the bot attaches to a new transaction. The app only checks
+// the MIME type (an image or a PDF) and the size (5 MB at most), so a 1x1 PNG
+// and a one-page PDF are enough. They are built in memory, so the bot ships
+// no fixture files.
+interface SampleReceipt {
+  name: string;
+  mimeType: string;
+  buffer: Buffer;
+}
+
+const RECEIPT_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+const RECEIPT_PDF = Buffer.from(
+  [
+    "%PDF-1.4",
+    "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
+    "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj",
+    "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >> endobj",
+    "trailer << /Root 1 0 R >>",
+    "%%EOF",
+  ].join("\n"),
+  "latin1",
+);
+
+const SAMPLE_RECEIPT_POOL: SampleReceipt[] = [
+  { name: "receipt.png", mimeType: "image/png", buffer: RECEIPT_PNG },
+  { name: "IMG_2041.png", mimeType: "image/png", buffer: RECEIPT_PNG },
+  { name: "receipt-scan.pdf", mimeType: "application/pdf", buffer: RECEIPT_PDF },
+  { name: "invoice.pdf", mimeType: "application/pdf", buffer: RECEIPT_PDF },
+];
+
 const CONTRIBUTION_NOTE_POOL = [
   "Monthly top-up",
   "Bonus money",
@@ -754,6 +789,18 @@ async function runAddTransaction(page: Page, ctx: SessionCtx): Promise<void> {
   }
   if (ctx.rng.chance(TRANSACTION_NOTES_RATE)) {
     await dialog.locator("#notes").fill(ctx.rng.pick(TRANSACTION_NOTE_POOL));
+  }
+  if (ctx.rng.chance(TRANSACTION_RECEIPT_RATE)) {
+    // The file input is hidden, so click "Attach receipt" like a person does
+    // and answer the file chooser it opens. The file is staged until the
+    // transaction saves, and its "View {name}" tile confirms it was accepted.
+    const receipt = ctx.rng.pick(SAMPLE_RECEIPT_POOL);
+    const chooser = page.waitForEvent("filechooser", { timeout: DIALOG_TIMEOUT_MS });
+    await dialog.getByRole("button", { name: "Attach receipt", exact: true }).click();
+    await (await chooser).setFiles(receipt);
+    await dialog
+      .getByRole("button", { name: `View ${receipt.name}`, exact: true })
+      .waitFor({ state: "visible", timeout: DIALOG_TIMEOUT_MS });
   }
 
   await dialog.getByRole("button", { name: "Add transaction", exact: true }).click();
