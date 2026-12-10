@@ -41,6 +41,7 @@ import {
   TRANSACTION_BACKDATE_MAX_DAYS,
   TRANSACTION_NOTES_RATE,
   TRANSACTION_RECURRING_RATE,
+  TRANSACTION_RECEIPT_RATE,
   FALLBACK_AMOUNT_MIN,
   FALLBACK_AMOUNT_MAX,
   ROW_PICK_LIMIT,
@@ -724,6 +725,34 @@ async function runNavigateSettings(page: Page, ctx: SessionCtx): Promise<void> {
 
 // --- Transactions --------------------------------------------------------------
 
+// A 1x1 transparent PNG, standing in for a photographed receipt. The app only
+// checks the MIME type and the 5 MB cap, so the pixels do not matter.
+const RECEIPT_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  "base64"
+);
+
+/**
+ * Clicks the dialog's visible "Attach receipt" button and answers the file
+ * chooser it opens, so the click is recorded exactly as a person's would be.
+ * The button is hidden only once 5 files are attached, and the bot attaches one.
+ */
+async function attachReceipt(page: Page, dialog: Locator, ctx: SessionCtx): Promise<void> {
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser", { timeout: DIALOG_TIMEOUT_MS }),
+    dialog.getByRole("button", { name: "Attach receipt", exact: true }).click(),
+  ]);
+  await chooser.setFiles({
+    name: `receipt-${ctx.rng.int(1000, 9999)}.png`,
+    mimeType: "image/png",
+    buffer: RECEIPT_PNG,
+  });
+  // The staged file shows up as a "View {filename}" thumbnail in the dialog.
+  await dialog
+    .getByRole("button", { name: /^View receipt-/ })
+    .waitFor({ state: "visible", timeout: DIALOG_TIMEOUT_MS });
+}
+
 async function runAddTransaction(page: Page, ctx: SessionCtx): Promise<void> {
   await ensureRoute(page, "transactions");
   await page.getByRole("button", { name: "Add Transaction", exact: true }).click();
@@ -754,6 +783,10 @@ async function runAddTransaction(page: Page, ctx: SessionCtx): Promise<void> {
   }
   if (ctx.rng.chance(TRANSACTION_NOTES_RATE)) {
     await dialog.locator("#notes").fill(ctx.rng.pick(TRANSACTION_NOTE_POOL));
+  }
+
+  if (ctx.rng.chance(TRANSACTION_RECEIPT_RATE)) {
+    await attachReceipt(page, dialog, ctx);
   }
 
   await dialog.getByRole("button", { name: "Add transaction", exact: true }).click();
