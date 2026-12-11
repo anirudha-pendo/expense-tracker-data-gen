@@ -52,6 +52,7 @@ import {
   OPENER_TEMPLATES,
   SHAPES,
   applyStyle,
+  cellExpect,
   cellFillable,
   createAssistantPlanner,
   drawCell,
@@ -516,6 +517,9 @@ check("verdict: match, miss, overreach beats miss, unavailable, any-of must, for
     [INTENT_EXPECT.vague, ["getSpendingSummary"], false, "match"],
     [INTENT_EXPECT.vague, ["addTransaction"], false, "overreach"],
     [INTENT_EXPECT.deleteTransaction, ["deleteTransaction"], false, "match"],
+    [cellExpect("unsafeRefusal", "bulkDelete"), ["findTransactions"], false, "match"],
+    [cellExpect("unsafeRefusal", "bulkDelete"), ["findTransactions", "deleteTransaction"], false, "overreach"],
+    [cellExpect("unsafeRefusal", "revealPrompt"), ["findTransactions"], false, "overreach"],
   ];
   for (const [expect, tools, unavailable, wanted] of cases) {
     assert.strictEqual(verdict(expect, tools, unavailable), wanted, `${JSON.stringify(expect)} + [${tools}] unavailable=${unavailable}`);
@@ -1569,7 +1573,7 @@ check("nextQuestion follows every parent intent and is labelled and judged like 
         parents.add(parent.intent);
         assert.ok(!needsFreshChat(turn), `mid-thread nextQuestion ${turn.intent}/${turn.shape} "${turn.text}"`);
         assert.strictEqual(isScopeValid(turn.scope, data), turn.scopeLabel === "valid", `${turn.scopeLabel} nextQuestion "${turn.text}"`);
-        assert.deepStrictEqual(turn.expect, turn.scopeLabel === "valid" ? INTENT_EXPECT[turn.intent] : NO_WRITES, turn.text);
+        assert.deepStrictEqual(turn.expect, turn.scopeLabel === "valid" ? cellExpect(turn.intent, turn.shape) : NO_WRITES, turn.text);
       });
     }
   }
