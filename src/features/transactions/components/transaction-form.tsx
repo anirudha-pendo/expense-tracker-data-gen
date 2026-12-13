@@ -38,9 +38,11 @@ export function TransactionForm({
     handleSubmit,
     watch,
     setValue,
+    trigger,
     formState: { errors, isSubmitting },
   } = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionSchema),
+    mode: "onTouched",
     defaultValues: {
       type: defaultValues?.type ?? "expense",
       amount: defaultValues?.amount,
@@ -130,7 +132,13 @@ export function TransactionForm({
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="category">Category</Label>
-        <Select value={categoryId} onValueChange={(v) => setValue("categoryId", v)}>
+        <Select
+          value={categoryId}
+          onValueChange={(v) => setValue("categoryId", v, { shouldValidate: true })}
+          onOpenChange={(open) => {
+            if (!open) trigger("categoryId");
+          }}
+        >
           <SelectTrigger id="category" aria-invalid={!!errors.categoryId}>
             <SelectValue placeholder="Select a category" />
           </SelectTrigger>

@@ -186,6 +186,7 @@ Valid-input guidance: any `amount > 0` (form also sets native `min="0.01" step="
   - **Notes** — `<Textarea id="notes">`, placeholder "Any additional details...", optional (max 500).
   - **Cancel** button — closes without saving.
   - Submit — text **"Add transaction"** (Add) or **"Save changes"** (Edit).
+- Validation runs when a field loses focus (RHF `mode: "onTouched"`), and Category is checked when its list closes. Inline messages can therefore appear before submit. An empty Amount reads "Amount is required".
 
 ### Attachment manager (`components/attachment-manager.tsx`) — nested in both dialogs
 - Hidden `<input type="file" accept="image/*,application/pdf" multiple>` — **no id/name**; use `page.locator('input[type="file"]')` scoped to the open dialog, then `setInputFiles(...)`.
