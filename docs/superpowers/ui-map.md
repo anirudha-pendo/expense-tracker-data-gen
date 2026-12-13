@@ -148,7 +148,7 @@ No inline edit/delete affordances on the dashboard itself.
 ```ts
 {
   type: enum("income" | "expense")
-  amount: number, positive (> 0)
+  amount: number, positive (> 0)   // empty → "Amount is required"
   categoryId: string, min 1
   description: string, min 1, max 100
   date: string, min 1           // yyyy-MM-dd, native <input type="date">
@@ -186,6 +186,7 @@ Valid-input guidance: any `amount > 0` (form also sets native `min="0.01" step="
   - **Notes** — `<Textarea id="notes">`, placeholder "Any additional details...", optional (max 500).
   - **Cancel** button — closes without saving.
   - Submit — text **"Add transaction"** (Add) or **"Save changes"** (Edit).
+- Validation runs per field as it loses focus (RHF `mode: "onTouched"`), and on Category when an option is picked or the list closes; inline error `<p>`s can therefore appear before submit. They don't block filling other fields.
 
 ### Attachment manager (`components/attachment-manager.tsx`) — nested in both dialogs
 - Hidden `<input type="file" accept="image/*,application/pdf" multiple>` — **no id/name**; use `page.locator('input[type="file"]')` scoped to the open dialog, then `setInputFiles(...)`.
