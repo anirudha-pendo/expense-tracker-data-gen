@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format } from "date-fns";
@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import { transactionSchema, type TransactionFormValues } from "../schemas/transaction.schema";
 import { AttachmentManager } from "./attachment-manager";
 import type { UseAttachmentsReturn } from "../hooks/use-attachments";
@@ -58,19 +59,51 @@ export function TransactionForm({
   const isRecurring = watch("isRecurring");
   const categoryId = watch("categoryId");
 
+  // The category the person chose (or the one an edited transaction already
+  // had), as opposed to one the form filled in itself. Only a chosen category
+  // gets a note when a type switch drops it.
+  const [chosenCategoryId, setChosenCategoryId] = useState(defaultValues?.categoryId ?? "");
+  const [categoryNote, setCategoryNote] = useState<string | null>(null);
+
   const filteredCategories = categories.filter(
     (c) => c.scope === type || c.scope === "both"
   );
 
-  // The category this workspace most recently used for the chosen type, if it
+  // The category this workspace most recently used for the given type, if it
   // is still offered; "" leaves the select on its placeholder.
-  const defaultCategoryId =
-    (recentTransactions ?? [])
-      .filter((t) => t.type === type && filteredCategories.some((c) => c.id === t.categoryId))
-      .reduce<Pick<Transaction, "categoryId" | "createdAt"> | null>(
-        (latest, t) => (!latest || t.createdAt > latest.createdAt ? t : latest),
-        null
-      )?.categoryId ?? "";
+  function recentCategoryIdFor(forType: TransactionFormValues["type"]) {
+    return (
+      (recentTransactions ?? [])
+        .filter(
+          (t) =>
+            t.type === forType &&
+            categories.some((c) => c.id === t.categoryId && (c.scope === forType || c.scope === "both"))
+        )
+        .reduce<Pick<Transaction, "categoryId" | "createdAt"> | null>(
+          (latest, t) => (!latest || t.createdAt > latest.createdAt ? t : latest),
+          null
+        )?.categoryId ?? ""
+    );
+  }
+
+  const defaultCategoryId = recentCategoryIdFor(type);
+
+  function handleTypeChange(nextType: TransactionFormValues["type"]) {
+    const chosen = categories.find((c) => c.id === chosenCategoryId && c.id === categoryId);
+    if (categoryNote) {
+      // Switching back after a note: the note no longer applies.
+      setCategoryNote(null);
+    } else if (chosen && chosen.scope !== "both" && chosen.scope !== nextType) {
+      const replacement = categories.find((c) => c.id === recentCategoryIdFor(nextType));
+      setCategoryNote(
+        replacement
+          ? `${chosen.name} is an ${chosen.scope} category. Changed to ${replacement.name}, your most recent ${nextType} category.`
+          : `${chosen.name} is an ${chosen.scope} category, so it was cleared. Choose an ${nextType} category.`
+      );
+      setChosenCategoryId("");
+    }
+    setValue("type", nextType);
+  }
 
   useEffect(() => {
     const current = categoryId;
@@ -82,7 +115,7 @@ export function TransactionForm({
     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <Label>Transaction Type</Label>
-        <Tabs value={type} onValueChange={(v) => setValue("type", v as "income" | "expense")}>
+        <Tabs value={type} onValueChange={(v) => handleTypeChange(v as "income" | "expense")}>
           <TabsList className="w-full">
             <TabsTrigger value="expense" className="flex-1">Expense</TabsTrigger>
             <TabsTrigger value="income" className="flex-1">Income</TabsTrigger>
@@ -130,8 +163,15 @@ export function TransactionForm({
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="category">Category</Label>
-        <Select value={categoryId} onValueChange={(v) => setValue("categoryId", v)}>
-          <SelectTrigger id="category" aria-invalid={!!errors.categoryId}>
+        <Select
+          value={categoryId}
+          onValueChange={(v) => {
+            setValue("categoryId", v);
+            setChosenCategoryId(v);
+            setCategoryNote(null);
+          }}
+        >
+          <SelectTrigger id="category" aria-invalid={!!errors.categoryId} aria-describedby="category-note">
             <SelectValue placeholder="Select a category" />
           </SelectTrigger>
           <SelectContent>
@@ -145,6 +185,14 @@ export function TransactionForm({
             ))}
           </SelectContent>
         </Select>
+        {/* Always rendered so screen readers announce the note when it appears. */}
+        <p
+          id="category-note"
+          role="status"
+          className={cn("text-sm text-muted-foreground", !categoryNote && "sr-only")}
+        >
+          {categoryNote}
+        </p>
         {errors.categoryId && <p className="text-sm text-destructive">{errors.categoryId.message}</p>}
       </div>
 
