@@ -920,7 +920,16 @@ async function runClearFilters(page: Page, ctx: SessionCtx): Promise<void> {
 
 async function runAddGoal(page: Page, ctx: SessionCtx): Promise<void> {
   await ensureRoute(page, "goals");
-  await page.getByRole("button", { name: "New Goal", exact: true }).click();
+  // With no goals the page also shows "Create your first goal" in the empty
+  // state, and that is the button a person looking at it clicks. Both open the
+  // same dialog. ensureRoute already waited for the goals landmark, so the
+  // empty state is settled by the time it is checked here.
+  const firstGoal = page.getByRole("button", { name: "Create your first goal", exact: true });
+  if (await firstGoal.isVisible()) {
+    await firstGoal.click();
+  } else {
+    await page.getByRole("button", { name: "New Goal", exact: true }).click();
+  }
   const dialog = await waitForDialogOpen(page, "New Goal");
 
   const seed = ctx.rng.pick(GOAL_SEED_POOL);
